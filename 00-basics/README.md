@@ -147,7 +147,24 @@ sleep이 TERM 신호(15번)를 받고 끝나서, 부모인 bash가 128 + 신호 
 
 ### p5 웹 서버
 
-작성 예정이다.
+| 순서 | 명령 | 한 일 |
+|---|---|---|
+| 1 | `systemctl is-active apache2`, `sudo ss -ltnp \| grep apache2` | apache2가 실행 중이고 80 포트에서 연결을 기다리는 것을 확인했다. |
+| 2 | `sudo mkdir -p /var/www/p5`, `echo ... \| sudo tee /var/www/p5/index.html` | 사이트에서 보여 줄 페이지를 만들었다. |
+| 3 | `sudo tee /etc/apache2/sites-available/p5.conf` | 8080 포트용 VirtualHost를 만들고 DocumentRoot와 사이트별 로그 파일을 지정했다. 설정 원본은 `files/p5.conf`이다. |
+| 4 | `echo 'Listen 8080' \| sudo tee -a /etc/apache2/ports.conf` | apache가 8080 포트를 열도록 했다. |
+| 5 | `sudo a2ensite p5`, `sudo apache2ctl configtest`, `sudo systemctl reload apache2` | 사이트를 켜고 문법을 검사한 뒤 서비스를 끊지 않고 반영했다. |
+| 6 | `curl -sS localhost:8080`, `ps -o user,pid,ppid,cmd -C apache2`, `sudo tail -n 3 /var/log/apache2/p5-access.log` | 응답, 부모·자식 프로세스, 접속 기록을 확인했다. |
+| 7 | `sudo chmod 600 /var/www/p5/index.html`, `sudo chmod 700 /var/www/p5`, `namei -l` | 403을 두 가지 방법으로 만들고 error.log와 경로별 권한으로 원인 위치를 구분한 뒤 되돌렸다. |
+| 8 | `sudo systemctl restart apache2` | 재시작 뒤에도 8080이 열리고 같은 페이지가 나오는 것을 확인했다. |
+
+`Listen`은 포트를 열고, `<VirtualHost *:8080>`은 그 포트로 온 요청을 받을 규칙이다. 둘 중 하나만 있으면 8080은 동작하지 않는다.
+`a2ensite`는 `sites-enabled`에 `sites-available`의 설정을 가리키는 링크를 만들고, apache는 `sites-enabled`만 읽는다.
+reload 뒤에는 부모(root) PID는 그대로이고 자식(www-data) PID만 바뀌었으며, restart 뒤에는 부모 PID까지 바뀌었다.
+같은 403이라도 파일에 읽기(r)가 없으면 error.log에 `AH00132`가, 경로의 디렉터리에 통과(x)가 없으면 `AH00035`가 남는다. 디렉터리의 r은 목록 보기라서 없어도 페이지는 나온다(711은 200, 744는 403).
+`localhost`가 IPv6 `::1`로 먼저 연결되어 접속 로그의 주소가 `::1`로 남았다.
+
+웹 서버 확인 캡처는 `images/p5-web-server.png`이다.
 
 ### p6 셸 스크립트
 
@@ -161,7 +178,7 @@ sleep이 TERM 신호(15번)를 받고 끝나서, 부모인 bash가 128 + 신호 
 | p2 | `ls -l` 출력을 권한 변경 전후로 비교한다. | `p2-permission.png` |
 | p3 | `ps`로 프로세스를 찾고 `kill`로 종료한 뒤 사라졌는지 확인한다. | `p3-process.png` |
 | p4 | `tail`과 파이프로 원하는 줄만 출력한다. | `p4-pipe.png` |
-| p5 | 브라우저로 아파치 기본 페이지에 접속한다. | `p5-apache.png` |
+| p5 | `ss`, `curl`, `ps`로 8080 포트·응답·프로세스를 확인하고, restart 뒤에도 같은지 확인한다. | `p5-web-server.png` |
 | p6 | 아파치를 지운 뒤 스크립트 한 번으로 다시 설치되는지 확인한다. | `p6-script.png` |
 
 ## 정리
@@ -215,6 +232,18 @@ apt로 패키지를 설치·삭제하고, 명령어를 찾고, 프로세스를 �
 - 설정 파일은 고치기 전에 백업하고 `diff`로 바뀐 줄만 있는지 확인한다.
 - `.bashrc`는 서비스가 아니라 셸이 시작할 때 읽는 스크립트라 `source`로 반영한다.
 - 로그 숫자가 예상과 다르면 시각 칸을 출력해 언제 생긴 기록인지 확인한다.
+
+### p5 정리
+
+apache에 8080 포트용 사이트를 직접 구성하고, 포트·응답·프로세스·로그를 층마다 확인하고, 권한 때문에 생기는 403의 원인 위치를 구분하는 방법을 익혔다.
+웹 서버가 응답하지 않을 때 설정, 포트, 응답, 기록 중 어느 층에서 끊겼는지 차례로 좁혀야 하고, 403은 파일뿐 아니라 경로 전체의 권한을 봐야 하기 때문이다.
+`configtest`의 Syntax OK, `ss`의 `*:8080`, `curl`의 페이지 내용, `ps`의 root 부모와 www-data 자식, `p5-access.log`의 200·404 줄로 확인했고, restart 뒤에도 같은 결과가 나오는 것을 확인했다.
+
+배운 점은 다음과 같다.
+
+- 설정은 `configtest`로 검사한 뒤 반영한다. reload는 부모를 유지하고 자식만 바꾸며, restart는 부모까지 새로 띄운다.
+- curl과 access.log는 403이라는 결과만 보여 주고, 원인은 error.log와 `namei -l`로 찾는다.
+- 웹 서버가 파일을 보여 주려면 파일의 r과 경로에 있는 모든 디렉터리의 x가 필요하다.
 
 ### 3단계 정리
 
