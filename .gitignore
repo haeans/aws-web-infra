@@ -73,3 +73,4 @@ terraform.rc
 .env
 .env.*
 credentials
+CLAUDE.md
