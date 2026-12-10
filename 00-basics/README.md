@@ -22,7 +22,7 @@ WSL2 우분투에서 리눅스 기본 명령, 파일 권한, 패키지 설치를
 | p3 패키지와 프로세스 | 05-1의 apt, 05-3 | 설치한 패키지 목록 | 완료 |
 | p4 문서 편집과 로그 | 06-1, 06-2, 06-3 | 편집한 설정 파일 | 완료 |
 | p5 웹 서버 | 08-1, 08-2, 08-3의 아파치 부분 | 8080 포트 사이트 `files/p5.conf` | 완료 |
-| p6 셸 스크립트 | 07-1, 07-2, 07-3 | `install-apache.sh` | 대기 |
+| p6 셸 스크립트 | 07-1, 07-2, 07-3 | `files/install-apache.sh` | 완료 |
 
 ### p1 기본 명령과 경로
 
@@ -168,7 +168,38 @@ reload 뒤에는 부모(root) PID는 그대로이고 자식(www-data) PID만 바
 
 ### p6 셸 스크립트
 
-작성 예정이다.
+| 순서 | 명령 | 한 일 |
+|---|---|---|
+| 1 | `printf '#!/bin/bash\n...' > hello.sh`, `./hello.sh`, `bash hello.sh`, `chmod u+x` | x 권한이 없으면 `./hello.sh`는 `Permission denied`이고 `bash hello.sh`는 실행되는 것을 확인한 뒤 실행 권한을 줬다. |
+| 2 | `dpkg -s apache2 > /dev/null 2>&1`, `echo $?`, `check.sh` | 설치된 패키지는 종료 코드 0, 없는 패키지는 1인 것을 확인하고 `if`로 설치 여부를 판단했다. |
+| 3 | `install-apache.sh` 작성, `./install-apache.sh`, `sudo ./install-apache.sh` | root 검사, 설치 여부 판단, 설치, 서비스 시작, 응답 코드 확인을 하는 스크립트를 만들었다. 원본은 `files/install-apache.sh`이다. |
+| 4 | `sudo apt-get remove -y apache2`, `dpkg -s`, `dpkg-query -W -f='${Status}\n'` | 지운 뒤에도 스크립트가 "이미 설치됨"으로 판단하는 것을 찾아 판단 조건을 고쳤다. |
+| 5 | `sudo ./install-apache.sh`, `systemctl is-active apache2`, `curl -sS localhost:8080` | 스크립트 한 번으로 apache2가 다시 설치되고 200 응답이 나오며, 남아 있던 설정으로 p5 사이트도 복구된 것을 확인했다. |
+| 6 | `sudo ./install-apache.sh` | 설치된 상태에서 다시 실행하면 설치를 건너뛰고 같은 결과가 나오는 것을 확인했다. |
+
+스크립트 흐름은 다음과 같다.
+
+```
+root인가? ─아니오─▶ 안내 출력, exit 1
+   │예
+dpkg-query Status가 "install ok installed"? ─예─▶ 설치 건너뜀
+   │아니오
+apt-get update → apt-get install -y apache2 ─실패─▶ exit 1
+   │
+systemctl enable --now apache2
+   │
+curl 응답 코드가 200? ─아니오─▶ exit 1
+   │예
+완료
+```
+
+`./hello.sh`는 커널이 파일을 실행하므로 x가 필요하고, `bash hello.sh`는 bash가 파일을 읽기만 하므로 r만 있으면 된다.
+`if`는 뒤에 오는 명령의 종료 코드로 분기한다. 파이프에서 `$?`는 마지막 명령의 종료 코드라서, 특정 명령의 성공 여부는 그 명령을 단독으로 실행해 확인한다.
+스크립트 전체를 sudo로 실행하게 하고 첫 단계에서 `id -u`로 막아, 안쪽 명령에는 sudo를 붙이지 않았다.
+`apt-get remove`는 설정 파일을 남기고 `purge`는 설정까지 지운다. `remove`를 써서 p5의 `p5.conf`와 `Listen 8080`이 재설치 뒤에도 유지됐다.
+`remove apache2`는 apache2 패키지만 지웠고 실행 파일이 든 `apache2-bin`은 `install ok installed`로 남아, 재설치는 90.2 kB 패키지 하나로 끝났다.
+
+스크립트 확인 캡처는 `images/p6-script.png`이다.
 
 ## 검증
 
@@ -245,6 +276,18 @@ apache에 8080 포트용 사이트를 직접 구성하고, 포트·응답·프�
 - curl과 access.log는 403이라는 결과만 보여 주고, 원인은 error.log와 `namei -l`로 찾는다.
 - 웹 서버가 파일을 보여 주려면 파일의 r과 경로에 있는 모든 디렉터리의 x가 필요하다.
 
+### p6 정리
+
+p5에서 손으로 한 apache 설치와 실행을 셸 스크립트 하나로 재현하고, 이미 설치된 상태에서 다시 실행해도 안전하게 만들었다.
+같은 서버를 여러 번 만들거나 복구할 때 손 작업은 빠뜨리기 쉽고, 나중에 EC2 user data나 CI/CD에서 같은 설치를 자동으로 돌려야 하기 때문이다.
+apache2를 `apt-get remove`로 지운 뒤 `sudo ./install-apache.sh` 한 번으로 재설치·`active`·200 응답·8080 페이지가 나오는 것을 확인했고, 다시 실행하면 설치를 건너뛰는 것을 확인했다.
+
+배운 점은 다음과 같다.
+
+- 스크립트는 명령의 종료 코드로 다음 단계를 판단하고, 실패하면 `exit 1`로 멈춘다.
+- 판단 기준은 실제 상태와 일치해야 한다. dpkg에 기록이 있다는 것과 설치되어 있다는 것은 다르다.
+- 이미 원하는 상태면 아무것도 바꾸지 않도록 만들면(멱등성) 여러 번 실행해도 안전하다.
+
 ### 3단계 정리
 
 디렉터리와 파일: `pwd`, `cd`, `ls`로 위치를 확인하고 `mkdir`, `touch`, `cp`, `mv`, `rm`으로 파일과 폴더를 만들고 옮기고 지웠다.
@@ -287,3 +330,10 @@ apt: `apt update`로 목록을 받고 `install`과 `remove`로 cowsay를 설치�
 - 원인: WSL의 시계가 계속 바뀌어 `systemd-resolved`의 `Clock change detected` 줄이 저널을 채웠다. 용량 한도 때문에 오래된 기록부터 지워져, 20:28의 apache2 시작 기록이 남아 있지 않았다. 저널의 가장 오래된 기록이 21:46이었다.
 - 해결: `sudo systemctl restart apache2`로 새 기록을 만들고 바로 확인했다. 시계 변경 자체의 원인은 확인하지 못했다.
 - 배운 점: 기록이 없을 때는 대상만 보지 말고 저널 전체의 가장 오래된 기록과 반복되는 줄을 먼저 본다. `systemctl status`의 `journal has been rotated` 안내가 단서였다.
+
+#### p6 지운 패키지를 설치됨으로 판단
+
+- 증상: `sudo apt-get remove -y apache2` 뒤 `systemctl is-active apache2`는 `inactive`였는데, `check.sh`는 `apache2 설치됨`을 출력했다.
+- 원인: `remove`는 설정 파일을 남겨 패키지 상태가 `deinstall ok config-files`가 됐고, `dpkg -s`는 이 상태에서도 종료 코드 0을 반환했다. 처음 `dpkg -s apache2 | head -3` 뒤의 `echo $?`는 `head`의 종료 코드라서 판단 근거가 되지 못했고, 파이프 없이 다시 실행해 0을 확인했다.
+- 해결: 조건을 `dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null | grep -q "install ok installed"`로 바꿨다. 이후 스크립트가 `[1/3] apache2 설치 시작`으로 재설치했다.
+- 배운 점: 스크립트로 검증하기 전에 판단 기준이 되는 상태를 명령 단독으로 먼저 확인한다.
