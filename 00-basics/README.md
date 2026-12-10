@@ -8,8 +8,11 @@ WSL2 우분투에서 리눅스 기본 명령, 파일 권한, 패키지 설치를
 
 ## 구성도
 
-작성 예정이다.
-파일 이름은 `diagram-basics.png`로 한다.
+![00-basics 구성도](images/diagram-basics.png)
+
+WSL2 우분투 안에서 p2~p6의 결과물이 어떻게 연결되는지 나타냈다.
+`install-apache.sh`가 apache2를 설치하고 켜면, root 부모 프로세스가 `/etc/apache2` 설정을 읽어 80과 8080 포트를 열고, www-data 자식 프로세스가 요청을 받아 사이트 파일을 응답하고 로그를 남긴다.
+원본은 `images/diagram-basics.drawio`이며 draw.io로 열어 고칠 수 있다.
 
 ## 수행 과정
 

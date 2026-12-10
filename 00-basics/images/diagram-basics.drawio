@@ -1,0 +1,85 @@
+<mxfile host="65bd71144e">
+    <diagram id="basics" name="00-basics">
+        <mxGraphModel dx="863" dy="171" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1120" pageHeight="760" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="win" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" value="Windows 11 (개인PC)" vertex="1">
+                    <mxGeometry height="700" width="1060" x="20" y="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="wsl" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="WSL2 Ubuntu 24.04" vertex="1">
+                    <mxGeometry height="640" width="1020" x="40" y="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="curl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" value="&lt;b&gt;클라이언트&lt;/b&gt;&lt;br&gt;curl localhost&lt;br&gt;curl localhost:8080" vertex="1">
+                    <mxGeometry height="70" width="210" x="70" y="250" as="geometry"/>
+                </mxCell>
+                <mxCell id="script" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;install-apache.sh&lt;/b&gt;&lt;br&gt;sudo로 실행&lt;br&gt;설치 확인 → 설치 → 시작 → 200 확인" vertex="1">
+                    <mxGeometry height="80" width="210" x="70" y="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="apache" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="apache2 (systemd 서비스)" vertex="1">
+                    <mxGeometry height="290" width="330" x="340" y="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="parent" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" value="&lt;b&gt;부모 프로세스: root&lt;/b&gt;&lt;br&gt;설정 읽기, 포트 열기 (:80, :8080)" vertex="1">
+                    <mxGeometry height="70" width="270" x="370" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="child" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" value="&lt;b&gt;자식 프로세스: www-data&lt;/b&gt;&lt;br&gt;요청 처리" vertex="1">
+                    <mxGeometry height="70" width="270" x="370" y="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="html" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" value="&lt;b&gt;:80 기본 사이트&lt;/b&gt;&lt;br&gt;/var/www/html" vertex="1">
+                    <mxGeometry height="70" width="270" x="760" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="p5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" value="&lt;b&gt;:8080 p5 사이트&lt;/b&gt;&lt;br&gt;/var/www/p5/index.html" vertex="1">
+                    <mxGeometry height="70" width="270" x="760" y="260" as="geometry"/>
+                </mxCell>
+                <mxCell id="perm" parent="1" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#b85450;" value="파일의 r + 경로 디렉터리의 x 필요&lt;br&gt;없으면 403" vertex="1">
+                    <mxGeometry height="40" width="270" x="760" y="335" as="geometry"/>
+                </mxCell>
+                <mxCell id="config" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#666666;" value="&lt;b&gt;설정 /etc/apache2&lt;/b&gt;&lt;br&gt;ports.conf: Listen 80, Listen 8080&lt;br&gt;sites-available/p5.conf → sites-enabled (a2ensite)&lt;br&gt;apache2ctl configtest → reload" vertex="1">
+                    <mxGeometry height="100" width="330" x="340" y="480" as="geometry"/>
+                </mxCell>
+                <mxCell id="logs" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#666666;" value="&lt;b&gt;로그&lt;/b&gt;&lt;br&gt;/var/log/apache2/p5-access.log&lt;br&gt;/var/log/apache2/error.log&lt;br&gt;journalctl -u apache2" vertex="1">
+                    <mxGeometry height="100" width="270" x="760" y="480" as="geometry"/>
+                </mxCell>
+                <mxCell id="e1" edge="1" parent="1" source="script" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;" target="parent" value="apt-get install&lt;br&gt;systemctl enable --now">
+                    <mxGeometry relative="1" x="0.1111" y="-25" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="310" y="150"/>
+                            <mxPoint x="310" y="175"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e2" edge="1" parent="1" source="curl" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;startArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;" target="child" value="HTTP 요청&lt;br&gt;200 / 403 응답">
+                    <mxGeometry relative="1" x="0.3077" y="-29" as="geometry">
+                        <mxPoint x="-15" y="-4" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e3" edge="1" parent="1" source="parent" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#d5e8d4;" target="child" value="자식 생성">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e4" edge="1" parent="1" source="child" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" target="html" value=":80">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="690" y="307.5"/>
+                            <mxPoint x="690" y="165"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e5" edge="1" parent="1" source="child" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="p5" value=":8080">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="720" y="325"/>
+                            <mxPoint x="720" y="295"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e6" edge="1" parent="1" source="config" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;" target="apache" value="시작·reload 때 읽음">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e7" edge="1" parent="1" source="child" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#dae8fc;exitX=1;exitY=0.75;entryX=0;entryY=0.5;" target="logs" value="요청·오류 기록">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
